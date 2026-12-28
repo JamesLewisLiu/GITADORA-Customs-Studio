@@ -82,11 +82,18 @@ namespace GfdmChartEditor
             chart.Events = chart.Replace(note, replacement);
         }
 
-        static byte[] Append(SoundBank bank, DtxAudio.Sample sample, bool strings)
+        internal static byte[] Append(SoundBank bank, DtxAudio.Sample sample, bool strings, bool modern = true)
         {
+            // The IFS and loose VA3 readers accept members up to 64 MiB.
+            long encoded = (sample.Pcm.Samples.LongLength + 1) / 2;
+            long originalLength = bank == null ? 84 : bank.Bytes.Length;
+            int payloadStart = bank == null ? 84 : Bin.Int(bank.Bytes, 24);
+            long alignedLength = (originalLength - payloadStart + 15) & ~15L;
+            if (payloadStart + 64 + alignedLength + ((encoded + 15) & ~15L) > 64L * 1024 * 1024)
+                throw new InvalidDataException("添加后 VA3 将超过 64 MiB，请缩短音色长度。");
             byte[] fresh = DtxAudio.CreateBank(new[] { sample }, strings);
             if (bank == null) return fresh;
-            byte[] original = CustomNativeVolume.ModernizeBank(bank.Bytes);
+            byte[] original = modern ? CustomNativeVolume.ModernizeBank(bank.Bytes) : bank.Bytes;
             int count = Bin.Int(original, 8), directory = Bin.Int(original, 20), payload = Bin.Int(original, 24);
             int record = directory + count * 64;
             int length = original.Length - payload;
@@ -94,6 +101,11 @@ namespace GfdmChartEditor
             int next = Bin.Int(fresh, 24);
             var result = new byte[checked(payload + 64 + aligned + fresh.Length - next)];
             Buffer.BlockCopy(original, 0, result, 0, record);
+            // The original final record may lack up to 16 bytes of trailing padding.
+            // Keep its effective size when the new record follows it.
+            var last = bank.Decoder.Samples[count - 1];
+            if (last.Valid && Bin.Int(original, record - 64 + 4) > last.Size)
+                Sequence.Write(result, record - 64 + 4, (uint)last.Size);
             Buffer.BlockCopy(original, record, result, record + 64, payload - record);
             Buffer.BlockCopy(original, payload, result, payload + 64, length);
             Buffer.BlockCopy(fresh, Bin.Int(fresh, 20), result, record, 64);

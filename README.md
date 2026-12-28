@@ -124,6 +124,14 @@ Enter a decimal or `0x` hexadecimal **Sound ID** and click its label to preview 
 
 Adjust bank volume and pan, or replace a sample with mono or stereo 16-bit PCM WAV. Studio encodes replacement audio as ADPCM, keeps the ID and clears the old loop points. Use **Save VA3 as** to export a separate bank.
 
+Choose **Sound bank > Create sound from audio** and open a WAV, OGG, MP3, XA or BMP BIN file. Select **Entire audio file** to use the complete recording or **Select a clip** to choose a range on the waveform.
+
+- Click to set the start, drag to select, or adjust either edge. Scroll to zoom, middle-drag to pan, and use **Zoom to selection** for close edits. With the waveform focused, the arrow keys move the range by one sample frame. Shift+arrow adjusts its length.
+- Preview the selection with Space, then choose **Add new sound**. Review the suggested free ID, name and volume (0–127). For clips, enter the start and length in seconds or refine the selection on the waveform. **Keep sampling after saving** advances to the next range in the same recording.
+- **Save** adds the sound to the current instrument bank. Use **Use in note** to fill the note ID, then apply the edit or place a new note. Press Ctrl+S to save the project or Hook package. For a standalone bank, use **Save VA3 as**.
+
+Sound IDs can be decimal or hexadecimal, from 1 to 65519. VA3 names use CP932 and are limited to 31 bytes. The input file limit is 128 MiB and the resulting VA3 must fit in 64 MiB. EDIT projects include the bank of the instrument that received the new sound.
+
 - **Track volume** applies a fixed level, a percentage from 0 to 400%, or an offset. Select a lane, all playable lanes or AUTO, then choose the current difficulty or all difficulties of that instrument. For an offset, enter a nonnegative integer and choose **Add** or **Subtract**. Preview the result and limit counts before applying. One undo restores the batch.
 - **Sound volume statistics** counts each distinct note level. **Lane summary** combines sounds on the same lane. **Sound details** separates sound IDs. Filter by scope, instrument, lane, name or ID, and include or exclude AUTO. Sort by clicking column headers and copy selected rows with Ctrl+C. The table includes unsaved edits and shows Hook levels as value × count.
 

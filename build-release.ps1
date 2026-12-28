@@ -14,7 +14,7 @@ $test = Join-Path $root 'Studio-Test.exe'
 & "$PSScriptRoot/build.ps1" -Test -WithoutGameAssets -Output $test
 & $cli help | Out-Null
 if ($LASTEXITCODE -ne 0) { throw 'Release CLI failed to start.' }
-foreach ($check in @('hook-package', 'edit-project', 'append-project')) {
+foreach ($check in @('hook-package', 'edit-project', 'append-project', 'tone-clip')) {
     & $test "--$check" (Join-Path $root $check)
     if ($LASTEXITCODE -ne 0) { throw "Failed regression suite: $check" }
 }

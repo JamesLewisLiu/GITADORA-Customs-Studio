@@ -3,10 +3,12 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Data;
+using System.Windows.Input;
 using Microsoft.Win32;
 using Classic = GfdmAudio;
 using Modern = GitadoraAudio;
@@ -121,13 +123,13 @@ namespace GfdmChartEditor
 
         void OpenSoundBank()
         {
-            var dialog = new Window { Owner = window, Title = "VA3 音色库", Width = 850, Height = 540,
+            var dialog = new Window { Owner = window, Title = "VA3 音色库", Width = 920, Height = 560,
                 MinWidth = 700, MinHeight = 410, WindowStartupLocation = WindowStartupLocation.CenterOwner };
             var layout = new DockPanel { Margin = new Thickness(14) };
             if (project != null && project.Settings.EditMode && (project.HookPackage == null || project.HookPackage.OriginalGameResources))
             {
                 var usage = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8),
-                    Text = "EDIT 复用游戏原曲音色；追加导入确实引入新音色时，才保存并导出对应音色库。已有音色的调整可试听或另存 VA3。" };
+                    Text = "EDIT 新增音色后，保存时会写入对应乐器的音色库。" };
                 DockPanel.SetDock(usage, Dock.Top);
                 layout.Children.Add(usage);
             }
@@ -136,8 +138,12 @@ namespace GfdmChartEditor
             layout.Children.Add(header);
             var open = SoundButton("打开 VA3…");
             var export = SoundButton("另存 VA3…");
+            var create = SoundButton("从音频制作音色…");
+            create.Name = "createTone";
+            DockPanel.SetDock(create, Dock.Right);
             DockPanel.SetDock(open, Dock.Right);
             DockPanel.SetDock(export, Dock.Right);
+            header.Children.Add(create);
             header.Children.Add(open);
             header.Children.Add(export);
             var library = new TextBlock { VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
@@ -218,7 +224,7 @@ namespace GfdmChartEditor
             {
                 var tone = list.SelectedItem as Tone;
                 preview.IsEnabled = wave.IsEnabled = tone != null;
-                use.IsEnabled = tone != null && selection != null;
+                use.IsEnabled = tone != null;
                 apply.IsEnabled = replace.IsEnabled = volume.IsEnabled = pan.IsEnabled = tone != null && !tone.ReadOnly;
                 volume.Text = tone == null ? "" : tone.Bank.RawVolume(tone.Sample).ToString();
                 pan.Text = tone == null ? "" : tone.Bank.RawPan(tone.Sample).ToString();
@@ -239,7 +245,8 @@ namespace GfdmChartEditor
                 var tone = (Tone)list.SelectedItem;
                 Field("sound").Text = tone.Id.ToString(CultureInfo.InvariantCulture);
                 soundIdEntered = true;
-                Status("已填入音色 ID " + tone.Id + "，点击「应用」写入当前音符。");
+                Status(selection == null ? "新放置的音符将使用音色 ID " + tone.Id + "。" :
+                    "已填入音色 ID " + tone.Id + "，点击「应用」写入当前音符。");
                 dialog.Close();
             };
             apply.Click += (s, e) => run(() =>
@@ -304,6 +311,49 @@ namespace GfdmChartEditor
                 reload(selected == null ? (uint?)null : selected.Id);
                 status.Text = "已载入 " + bank.Name;
             });
+            create.Click += async (s, e) =>
+            {
+                var picker = new OpenFileDialog { Title = CustomLocalization.T("从音频制作音色"),
+                    Filter = "音频|*.wav;*.ogg;*.mp3;*.bin;*.xa", CheckFileExists = true };
+                if (CustomLocalization.ShowFileDialog(picker, dialog) != true) return;
+                string file = picker.FileName;
+                bool? wholeFile = ChooseToneClipMode(dialog, file);
+                if (!wholeFile.HasValue) return;
+                layout.IsEnabled = false;
+                status.Text = "正在读取音频…";
+                try
+                {
+                    StopSound();
+                    Pause();
+                    if (new FileInfo(file).Length > 128L * 1024 * 1024)
+                        throw new InvalidDataException("音频文件超过 128 MiB。");
+                    var audio = await Task.Run(() => CustomAudio.Read(file));
+                    if (!dialog.IsVisible) return;
+                    status.Text = "";
+                    int? created = EditToneClip(dialog, file, defaults, audio, wholeFile.Value);
+                    if (!created.HasValue) return;
+                    bank = doc.SoundBanks[BankIndex];
+                    search.Clear();
+                    reload((uint)created.Value);
+                    status.Text = project == null ? "已添加音色 " + created.Value + "，可另存 VA3。" :
+                        "已添加音色 " + created.Value + "，按 Ctrl+S 保存到项目或曲包。";
+                }
+                catch (Exception error)
+                {
+                    if (dialog.IsVisible) status.Text = "制作音色失败：" + CustomLocalization.T(error.Message);
+                }
+                finally { layout.IsEnabled = true; }
+            };
+            dialog.PreviewKeyDown += (s, e) =>
+            {
+                if (project == null || !layout.IsEnabled || e.Key != Key.S || Keyboard.Modifiers != ModifierKeys.Control) return;
+                e.Handled = true;
+                run(() =>
+                {
+                    SaveProject();
+                    status.Text = Element<TextBlock>("status").Text;
+                });
+            };
             dialog.Closed += (s, e) => StopSound();
             uint current;
             uint? initial = SoundBank.TryId(Field("sound").Text, out current) ? (uint?)current : null;

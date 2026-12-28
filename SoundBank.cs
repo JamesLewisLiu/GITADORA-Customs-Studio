@@ -15,12 +15,13 @@ namespace GfdmChartEditor
         public Bank Decoder { get; private set; }
         public bool Dirty { get; private set; }
 
-        public SoundBank(byte[] bytes, bool modern, string name, string source = null)
+        public SoundBank(byte[] bytes, bool modern, string name, string source = null, bool dirty = false)
         {
             this.modern = modern;
             Name = name;
             Source = source;
             Reload(bytes);
+            Dirty = dirty;
         }
 
         void Reload(byte[] bytes)

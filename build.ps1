@@ -16,6 +16,7 @@ $references = @('WPF/WindowsBase.dll', 'WPF/PresentationCore.dll', 'WPF/Presenta
     'System.IO.Compression.dll', 'System.IO.Compression.FileSystem.dll') | ForEach-Object { '/reference:' + (Join-Path $framework $_) }
 $sources += Get-ChildItem -LiteralPath $PSScriptRoot -Filter 'Custom*.cs' -File | Where-Object { $_.Name -notlike '*Test.cs' } | ForEach-Object FullName
 $resources = @('/resource:' + (Join-Path $PSScriptRoot 'Editor.xaml') + ',editor.xaml')
+$resources += '/resource:' + (Join-Path $PSScriptRoot 'ToneClip.xaml') + ',toneclip.xaml'
 foreach ($fontRegion in @('CN', 'TW', 'KR')) {
     $fontPath = Join-Path $PSScriptRoot ('vendor/fonts/SourceHanSans' + $fontRegion + '-Regular.otf')
     $font = Get-Item -LiteralPath $fontPath

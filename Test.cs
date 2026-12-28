@@ -1801,6 +1801,16 @@ namespace GfdmChartEditor
             // Existing editor behavior fixtures intentionally inspect Chinese labels; do not rely on the product default.
             new CustomUserSettings { Language = "zh-CN" }.Save();
             CustomLocalization.SetLanguage("zh-CN");
+            if (args.Length == 2 && args[0] == "--tone-clip")
+            {
+                CustomToneClipTest.Run(args[1]);
+                return;
+            }
+            if (args.Length == 2 && args[0] == "--tone-clip-ui")
+            {
+                CustomToneClipUiTest.Run(args[1]);
+                return;
+            }
             if ((args.Length == 2 || args.Length == 3) && args[0] == "--hook-package")
             {
                 CustomHookPackageSaveTest.Run(args[1], args.Length == 3 ? args[2] : null);

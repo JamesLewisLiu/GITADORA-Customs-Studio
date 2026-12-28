@@ -1,0 +1,103 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="从音频制作音色" Width="970" Height="500" MinWidth="800" MinHeight="465"
+        WindowStartupLocation="CenterOwner" Background="#10141B" Foreground="#E9EFF7"
+        FontSize="13" UseLayoutRounding="True">
+  <Grid Margin="20">
+    <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="*"/>
+      <ColumnDefinition Width="18"/>
+      <ColumnDefinition Width="284"/>
+    </Grid.ColumnDefinitions>
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto"/>
+      <RowDefinition Height="*"/>
+      <RowDefinition Height="Auto"/>
+    </Grid.RowDefinitions>
+    <DockPanel Margin="0,0,0,14" LastChildFill="True">
+      <Path DockPanel.Dock="Left" Stroke="#71E3CF" StrokeThickness="2.5" StrokeStartLineCap="Round"
+            StrokeEndLineCap="Round" VerticalAlignment="Center" Margin="0,0,12,0"
+            Data="M1,10 L1,17 M6,5 L6,22 M11,1 L11,26 M16,7 L16,20 M21,4 L21,23 M26,11 L26,16"/>
+      <StackPanel>
+        <TextBlock Name="toneFile" FontSize="18" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+        <TextBlock Name="toneFormat" Foreground="#9AAABD" Margin="0,3,0,0"/>
+      </StackPanel>
+    </DockPanel>
+    <Border Name="toneWaveHost" Grid.Row="1"/>
+    <StackPanel Grid.Row="2" Margin="0,12,0,0">
+      <WrapPanel>
+        <Button Name="tonePreview" Content="试听选区" Padding="14,7" ToolTip="Space"/>
+        <Button Name="toneStop" Content="停止" IsEnabled="False"/>
+        <Button Name="toneAll" Content="全选"/>
+        <Button Name="toneZoom" Content="放大选区"/>
+        <Button Name="toneFit" Content="显示全曲" Margin="0"/>
+      </WrapPanel>
+      <TextBlock Name="toneHint" Text="点击定位，拖动选区或两端手柄。滚轮缩放，中键拖动平移。"
+                 Foreground="#9AAABD" FontSize="12" Margin="0,10,0,0" TextWrapping="Wrap"/>
+    </StackPanel>
+    <Border Grid.Column="2" Grid.RowSpan="3" Background="#171E28" BorderBrush="#2B3949"
+            BorderThickness="1" CornerRadius="9" Padding="18,16">
+      <Grid>
+        <Grid.RowDefinitions>
+          <RowDefinition Height="Auto"/>
+          <RowDefinition Height="*"/>
+          <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <StackPanel>
+          <TextBlock Text="当前位置" Foreground="#A9BBC9"/>
+          <TextBlock Name="toneTime" FontSize="29" FontWeight="SemiBold" Foreground="#71E3CF" Margin="0,0,0,10"/>
+          <Border Background="#304053" Height="1"/>
+        </StackPanel>
+        <StackPanel Name="toneSelection" Grid.Row="1" Margin="0,16,0,0">
+          <TextBlock Text="选区时长" Foreground="#A9BBC9"/>
+          <TextBlock Name="toneDuration" FontSize="21" Margin="0,1,0,15"/>
+          <TextBlock Text="结束时间" Foreground="#A9BBC9"/>
+          <TextBlock Name="toneEnd" FontSize="21" Margin="0,1,0,0"/>
+          <TextBlock Name="toneAdded" Foreground="#71E3CF" Margin="0,15,0,0" TextWrapping="Wrap"/>
+        </StackPanel>
+        <ScrollViewer Name="toneSettings" Grid.Row="1" VerticalScrollBarVisibility="Auto" Visibility="Collapsed"
+                      Margin="0,10,0,6">
+          <StackPanel>
+            <TextBlock Text="音色设置" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,3"/>
+            <TextBlock Text="音色名称" Style="{DynamicResource FieldLabel}"/>
+            <TextBox Name="toneName" MaxLength="31"/>
+            <Grid>
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="10"/>
+                <ColumnDefinition Width="*"/>
+              </Grid.ColumnDefinitions>
+              <StackPanel>
+                <TextBlock Text="音色 ID" Style="{DynamicResource FieldLabel}"/>
+                <TextBox Name="toneId" ToolTip="1–65519   /   0x0001–0xFFEF"/>
+                <TextBlock Text="起点（秒）" Style="{DynamicResource FieldLabel}"/>
+                <TextBox Name="toneStart"/>
+              </StackPanel>
+              <StackPanel Grid.Column="2">
+                <TextBlock Text="音量（0–127）" Style="{DynamicResource FieldLabel}"/>
+                <TextBox Name="toneVolume" Text="127"/>
+                <TextBlock Text="长度（秒）" Style="{DynamicResource FieldLabel}"/>
+                <TextBox Name="toneLength"/>
+              </StackPanel>
+            </Grid>
+            <CheckBox Name="toneContinue" Content="保存后继续取样" Foreground="#DCE8F4"
+                      Margin="0,14,0,0" VerticalContentAlignment="Center"/>
+          </StackPanel>
+        </ScrollViewer>
+        <StackPanel Grid.Row="2">
+          <TextBlock Name="toneProblem" TextWrapping="Wrap" Foreground="#FFBE88" Margin="0,0,0,8"/>
+          <StackPanel Name="toneSelectButtons">
+            <Button Name="toneAdd" Content="增加新音色" Background="#71E3CF" Foreground="#102322"
+                    BorderBrush="#71E3CF" FontWeight="SemiBold" Padding="9,9" Margin="0,0,0,6"/>
+            <Button Name="toneClose" Content="关闭" Margin="0"/>
+          </StackPanel>
+          <UniformGrid Name="toneEditButtons" Rows="1" Columns="2" Visibility="Collapsed">
+            <Button Name="toneCancel" Content="取消" Padding="8,8"/>
+            <Button Name="toneSave" Content="保存" Background="#71E3CF" Foreground="#102322"
+                    BorderBrush="#71E3CF" FontWeight="SemiBold" Padding="8,8" Margin="0"/>
+          </UniformGrid>
+        </StackPanel>
+      </Grid>
+    </Border>
+  </Grid>
+</Window>
