@@ -1,0 +1,10 @@
+/*.exe
+/*.pdb
+/assets/*
+!/assets/README.md
+/fixtures/
+/out/
+/.vs/
+/settings.json
+/settings.json.bak
+/settings.json.*.tmp

@@ -1,0 +1,353 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="GITADORA自制工作台" Width="1260" Height="780" MinWidth="1040" MinHeight="710"
+        WindowStartupLocation="CenterScreen" Background="#10141B" Foreground="#E9EFF7"
+        FontSize="13">
+  <Window.Resources>
+    <SolidColorBrush x:Key="Muted" Color="#9AAABD"/>
+    <SolidColorBrush x:Key="Accent" Color="#71E3CF"/>
+    <SolidColorBrush x:Key="Panel" Color="#171E28"/>
+    <Style TargetType="Button">
+      <Setter Property="Padding" Value="13,6"/>
+      <Setter Property="Margin" Value="0,0,7,0"/>
+      <Setter Property="Foreground" Value="#E9EFF7"/>
+      <Setter Property="Background" Value="#232D3A"/>
+      <Setter Property="BorderBrush" Value="#354253"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="buttonBorder" CornerRadius="5" Padding="{TemplateBinding Padding}"
+                    Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="buttonBorder" Property="BorderBrush" Value="#71E3CF"/></Trigger>
+              <Trigger Property="IsPressed" Value="True"><Setter TargetName="buttonBorder" Property="Opacity" Value="0.75"/></Trigger>
+              <Trigger Property="IsEnabled" Value="False"><Setter TargetName="buttonBorder" Property="Opacity" Value="0.42"/></Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="buttonBorder" Property="BorderBrush" Value="#71E3CF"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style TargetType="TextBox">
+      <Setter Property="Foreground" Value="#E9EFF7"/>
+      <Setter Property="CaretBrush" Value="#71E3CF"/>
+      <Setter Property="Background" Value="#101620"/>
+      <Setter Property="BorderBrush" Value="#354253"/>
+      <Setter Property="Padding" Value="7,4"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+    </Style>
+    <Style x:Key="PhraseRow" TargetType="Button">
+      <Setter Property="Foreground" Value="#DCE8F4"/>
+      <Setter Property="Margin" Value="0,0,0,3"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="row" Background="#1B2532" BorderBrush="#29384A" BorderThickness="1" CornerRadius="4">
+              <Grid>
+                <Border x:Name="indicator" Width="2" Background="Transparent" HorizontalAlignment="Left"
+                        Margin="2,4" CornerRadius="1"/>
+                <ContentPresenter Margin="9,6,8,6"/>
+              </Grid>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="row" Property="Background" Value="#2A394A"/>
+              </Trigger>
+              <Trigger Property="Tag" Value="Current">
+                <Setter TargetName="row" Property="Background" Value="#3C3124"/>
+                <Setter TargetName="row" Property="BorderBrush" Value="#976F3C"/>
+                <Setter TargetName="indicator" Property="Background" Value="#FFD379"/>
+                <Setter Property="Foreground" Value="#FFE0A0"/>
+              </Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True">
+                <Setter TargetName="row" Property="BorderBrush" Value="#71E3CF"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style x:Key="Hint" TargetType="TextBlock">
+      <Setter Property="Foreground" Value="{StaticResource Muted}"/>
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
+    <Style x:Key="FieldLabel" TargetType="TextBlock" BasedOn="{StaticResource Hint}">
+      <Setter Property="Margin" Value="0,7,0,4"/>
+    </Style>
+    <Style x:Key="TimelineScroll" TargetType="ScrollBar">
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ScrollBar">
+            <Border CornerRadius="4" Background="#101620" Padding="2">
+              <Track x:Name="PART_Track" IsDirectionReversed="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}">
+                <Track.DecreaseRepeatButton>
+                  <RepeatButton Command="ScrollBar.PageUpCommand" Opacity="0" Focusable="False"/>
+                </Track.DecreaseRepeatButton>
+                <Track.Thumb>
+                  <Thumb MinHeight="22">
+                    <Thumb.Template>
+                      <ControlTemplate TargetType="Thumb">
+                        <Border x:Name="thumb" Background="#54657A" CornerRadius="3"/>
+                        <ControlTemplate.Triggers>
+                          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="thumb" Property="Background" Value="#71E3CF"/></Trigger>
+                        </ControlTemplate.Triggers>
+                      </ControlTemplate>
+                    </Thumb.Template>
+                  </Thumb>
+                </Track.Thumb>
+                <Track.IncreaseRepeatButton>
+                  <RepeatButton Command="ScrollBar.PageDownCommand" Opacity="0" Focusable="False"/>
+                </Track.IncreaseRepeatButton>
+              </Track>
+            </Border>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style TargetType="ComboBox">
+      <Setter Property="MinHeight" Value="30"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+      <Setter Property="Foreground" Value="#E9EFF7"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ComboBox">
+            <Grid>
+              <ToggleButton Focusable="False" IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}">
+                <ToggleButton.Template>
+                  <ControlTemplate TargetType="ToggleButton">
+                    <Border x:Name="face" Background="#232D3A" BorderBrush="#354253" BorderThickness="1" CornerRadius="5">
+                      <Path Data="M 0 0 L 4 4 L 8 0" Stroke="#A9BCD0" StrokeThickness="1.4"
+                            HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                      <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="face" Property="BorderBrush" Value="#71E3CF"/></Trigger>
+                    </ControlTemplate.Triggers>
+                  </ControlTemplate>
+                </ToggleButton.Template>
+              </ToggleButton>
+              <ContentPresenter Margin="9,0,24,0" VerticalAlignment="Center" IsHitTestVisible="False"
+                                Content="{TemplateBinding SelectionBoxItem}" ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"/>
+              <Popup x:Name="PART_Popup" IsOpen="{TemplateBinding IsDropDownOpen}" Placement="Bottom" AllowsTransparency="True" Focusable="False">
+                <Border CornerRadius="5" Background="#202A37" BorderBrush="#435369" BorderThickness="1"
+                        MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}" MaxHeight="330">
+                  <ScrollViewer CanContentScroll="True"><ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained"/></ScrollViewer>
+                </Border>
+              </Popup>
+            </Grid>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.55"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style TargetType="ComboBoxItem">
+      <Setter Property="Padding" Value="9,5"/>
+      <Setter Property="Foreground" Value="#E9EFF7"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ComboBoxItem">
+            <Border x:Name="item" Background="Transparent" Padding="{TemplateBinding Padding}"><ContentPresenter/></Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsHighlighted" Value="True"><Setter TargetName="item" Property="Background" Value="#384D60"/></Trigger>
+              <Trigger Property="IsSelected" Value="True"><Setter Property="Foreground" Value="#71E3CF"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+  </Window.Resources>
+  <Grid Margin="22,18,22,13">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/>
+    </Grid.RowDefinitions>
+    <Grid Margin="0,0,0,17">
+      <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="2*"/></Grid.ColumnDefinitions>
+      <StackPanel VerticalAlignment="Center">
+        <TextBlock Text="GITADORA自制工作台" FontSize="24" FontWeight="SemiBold"/>
+        <Grid Margin="1,4,6,0" HorizontalAlignment="Left">
+          <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+          <TextBlock Name="documentLine" Style="{StaticResource Hint}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" MaxWidth="425"/>
+          <Button Grid.Column="1" Name="editMusicId" Content="修改曲号" Margin="8,0,0,0" Padding="6,1" FontSize="11" ToolTip="修改当前歌曲的曲号并写入导出的谱面"/>
+          <Button Grid.Column="2" Name="exportNotesInfo" Content="音符统计" Margin="5,0,0,0" Padding="6,1" FontSize="11"
+                  ToolTip="从当前曲目的 SQ3 难度生成 notes_info.xml 所需统计"/>
+        </Grid>
+      </StackPanel>
+      <WrapPanel Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center">
+        <Button Name="newFile" Content="新建项目" ToolTip="新建空白谱面项目 (Ctrl+N)"/>
+        <Button Name="importDtx" Content="从DTX导入" ToolTip="从 DTX 文件或 ZIP 压缩包创建曲包项目"/>
+        <Button Name="openFile" Content="打开 SQ / IFS"/>
+        <Button Name="library" Content="Shared 曲库"/>
+        <Button Name="customs" Content="曲包与工具"/>
+        <Button Name="project" Content="项目" ToolTip="创建、打开或导出本地项目"/>
+        <Button Name="settings" Content="设置" ToolTip="界面语言、EDIT 默认 MDB 和 Hook 包默认导出路径"/>
+        <Button Name="saveFile" Content="导出谱面" Margin="3,0,0,0" Background="#71E3CF" Foreground="#102723" BorderBrush="#71E3CF"/>
+      </WrapPanel>
+    </Grid>
+    <Border Grid.Row="1" Background="{StaticResource Panel}" BorderBrush="#2A3746" BorderThickness="1" CornerRadius="8" Padding="12,9" Margin="0,0,0,12">
+      <DockPanel LastChildFill="False">
+        <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
+          <TextBlock VerticalAlignment="Center" Text="文件" Foreground="{StaticResource Muted}" Margin="0,0,7,0"/>
+          <ComboBox Name="documents" Width="133" AutomationProperties.Name="谱面文件"/>
+          <TextBlock VerticalAlignment="Center" Text="难度" Foreground="{StaticResource Muted}" Margin="13,0,7,0"/>
+          <ComboBox Name="charts" Width="84" AutomationProperties.Name="难度与乐器"/>
+          <Border BorderBrush="#344351" BorderThickness="1,0,0,0" Margin="13,0,12,0"/>
+          <Button Name="selectTool" Content="选择" ToolTip="选择并拖动音符 (V)"/>
+          <Button Name="addTool" Content="置入" ToolTip="空白处点击置入，已有音符直接拖动可移动 (N)"/>
+          <Button Name="undo" Content="撤销" ToolTip="Ctrl+Z"/>
+          <Button Name="redo" Content="重做" ToolTip="Ctrl+Y"/>
+        </StackPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+          <TextBlock VerticalAlignment="Center" Text="吸附" Foreground="{StaticResource Muted}" Margin="0,0,7,0"/>
+          <ComboBox Name="snap" Width="74" AutomationProperties.Name="节拍吸附"/>
+          <TextBlock VerticalAlignment="Center" Text="缩放" Foreground="{StaticResource Muted}" Margin="13,0,7,0"/>
+          <ComboBox Name="zoom" Width="77" AutomationProperties.Name="时间轴缩放"/>
+          <TextBlock Text="SPEED" VerticalAlignment="Center" Foreground="{StaticResource Muted}" Margin="13,0,7,0"/>
+          <ComboBox Name="speed" Width="80" AutomationProperties.Name="谱面卷轴速度" ToolTip="调整播放时的音符间距和滚动速度（F1／F2）"/>
+        </StackPanel>
+      </DockPanel>
+    </Border>
+    <Grid Grid.Row="2">
+      <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="246"/></Grid.ColumnDefinitions>
+      <Border BorderBrush="#2A3746" BorderThickness="1" Background="{StaticResource Panel}" CornerRadius="8">
+        <Grid ClipToBounds="True">
+          <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+          <DockPanel Margin="13,10,11,10" LastChildFill="False">
+            <TextBlock Name="chartHeading" Text="谱面" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" DockPanel.Dock="Left"/>
+            <Button Name="newDifficulty" Content="新增难度" DockPanel.Dock="Left" Margin="12,0,5,0" Padding="8,2"
+                    ToolTip="在当前 SQ3 文件添加空白难度"/>
+            <Button Name="copyDifficulty" Content="复制为新难度" DockPanel.Dock="Left" Margin="0" Padding="8,2"
+                    ToolTip="把当前谱面复制到同一乐器的空闲难度"/>
+            <TextBlock Name="stats" Style="{StaticResource Hint}" VerticalAlignment="Center" DockPanel.Dock="Right"/>
+            <Button Name="phrase" Content="Phrase" DockPanel.Dock="Right" Margin="0,0,12,0" Padding="10,2"
+                    Foreground="#FFD379" ToolTip="展开或收起 Phrase 段落导航"/>
+            <TextBlock Name="frameRate" Style="{StaticResource Hint}" FontFamily="Consolas" DockPanel.Dock="Right"
+                       Margin="0,0,12,0" VerticalAlignment="Center" Visibility="Collapsed" ToolTip="当前谱面预览的实测刷新率"/>
+          </DockPanel>
+          <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="18"/></Grid.ColumnDefinitions>
+            <Border Name="phrasePanel" Visibility="Collapsed" Width="172" Background="#141C26" BorderBrush="#2A3746"
+                    BorderThickness="0,1,1,1" Padding="12,11,11,10">
+              <Grid>
+                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                <StackPanel>
+                  <DockPanel>
+                    <TextBlock Name="phraseCount" DockPanel.Dock="Right" TextAlignment="Right" VerticalAlignment="Center"
+                               Style="{StaticResource Hint}"/>
+                    <TextBlock Text="Phrase 段落" FontSize="15" FontWeight="SemiBold"/>
+                  </DockPanel>
+                  <TextBlock Name="phraseHint" Style="{StaticResource Hint}" Margin="0,5,0,9" Text="点击段落跳到段首"/>
+                </StackPanel>
+                <ScrollViewer Name="phraseScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto"
+                              HorizontalScrollBarVisibility="Disabled" PanningMode="VerticalOnly">
+                  <StackPanel Name="phraseRows"/>
+                </ScrollViewer>
+                <StackPanel Grid.Row="2" Margin="0,8,0,0">
+                  <UniformGrid Name="phraseNav" Columns="2" Margin="0,0,0,6">
+                    <Button Name="phrasePrevious" Content="上一段" Margin="0,0,3,0" Padding="4,4"/>
+                    <Button Name="phraseNext" Content="下一段" Margin="3,0,0,0" Padding="4,4"/>
+                  </UniformGrid>
+                  <Button Name="phraseEdit" Content="编辑 Phrase…" Margin="0,0,0,6" Padding="4,4" Visibility="Collapsed"/>
+                  <Button Name="phraseLoad" Content="载入 XML" Margin="0" Padding="4,4"/>
+                  <TextBlock Name="phraseSource" Style="{StaticResource Hint}" FontSize="11" Margin="0,6,0,0"
+                             TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" Visibility="Collapsed"/>
+                </StackPanel>
+              </Grid>
+            </Border>
+            <Border Grid.Column="1" Name="timelineHost" BorderBrush="#2A3746" BorderThickness="0,1" ClipToBounds="True"/>
+            <TextBlock Grid.Column="1" Name="emptyChart" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Center"
+                       Style="{StaticResource Hint}" Text="点击「新增难度」开始作谱。"/>
+            <ScrollBar Grid.Column="2" Name="scroll" Orientation="Vertical" Width="12" Margin="0,12" Style="{StaticResource TimelineScroll}"
+                       AutomationProperties.Name="垂直时间轴"/>
+          </Grid>
+          <DockPanel Grid.Row="2" Margin="12,8,12,11" LastChildFill="False">
+            <Button Name="autoplay" Content="自动演奏" DockPanel.Dock="Left" ToolTip="Shift + 空格，渲染当前编辑后的谱面"
+                    Background="#71E3CF" Foreground="#102723" BorderBrush="#71E3CF"/>
+            <Button Name="play" Content="伴奏播放" DockPanel.Dock="Left" ToolTip="空格"/>
+            <Button Name="rewind" Content="回到开头" DockPanel.Dock="Left"/>
+            <TextBlock Name="time" FontFamily="Consolas" Foreground="{StaticResource Accent}" Margin="8,0,0,0" VerticalAlignment="Center" DockPanel.Dock="Left"/>
+            <Button Name="attach" Content="导入音频" DockPanel.Dock="Right" Margin="0"
+                    ToolTip="选择单个音频文件，或多选同曲的 BGM 与 SEQ IFS。"/>
+            <Button Name="bank" Content="音色库" DockPanel.Dock="Right" ToolTip="浏览、试听和编辑 VA3 音色"/>
+            <Button Name="backing" Content="曲库伴奏" DockPanel.Dock="Right" ToolTip="载入原始伴奏供试听"/>
+            <TextBlock Name="audioName" Style="{StaticResource Hint}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
+                       MaxWidth="170" VerticalAlignment="Center" DockPanel.Dock="Right" Margin="0,0,8,0"/>
+          </DockPanel>
+        </Grid>
+      </Border>
+      <Border Grid.Column="1" BorderBrush="#2A3746" BorderThickness="1" Background="{StaticResource Panel}" CornerRadius="8" Margin="12,0,0,0" Padding="14">
+        <ScrollViewer Name="properties" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+          <StackPanel>
+            <TextBlock Text="音符属性" FontSize="16" FontWeight="SemiBold"/>
+            <DockPanel Name="wailRulesPanel" Margin="0,8,0,0">
+              <ComboBox Name="wailRules" DockPanel.Dock="Right" Width="76" AutomationProperties.Name="Wailing 目标版本"
+                        ToolTip="M32 可写入上、下。XG2 可写入上、前、下。"/>
+              <TextBlock Text="Wailing 规则" Style="{StaticResource Hint}" VerticalAlignment="Center"/>
+            </DockPanel>
+            <TextBlock Name="noteHeading" Style="{StaticResource Hint}" Margin="0,5,0,7"/>
+            <Button Name="trackVolume" Content="整轨道音量…" Margin="0,0,0,9" HorizontalAlignment="Left"
+                    ToolTip="批量设置当前轨道音符音量，支持当前难度或当前乐器全部难度，可撤销。"/>
+            <Button Name="volumeStatistics" Content="音色音量统计…" Margin="0,0,0,9" HorizontalAlignment="Left"
+                    ToolTip="按轨道和音色 ID 查看原谱面音量、VA3 库内音量及 Hook 导出换算结果。"/>
+            <StackPanel Name="fields">
+              <TextBlock Text="位置（tick）" Style="{StaticResource FieldLabel}"/>
+              <TextBox Name="tick" AutomationProperties.Name="位置 tick"/>
+              <TextBlock Text="轨道 / 按键组合" Style="{StaticResource FieldLabel}"/>
+              <ComboBox Name="lane" AutomationProperties.Name="轨道或按键组合"/>
+            </StackPanel>
+            <Grid>
+              <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="9"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+              <StackPanel>
+                <Button Name="previewSound" Content="音色 ID ▶" AutomationProperties.Name="试听音色 ID"
+                        HorizontalAlignment="Left" Margin="0,6,0,3" Padding="0" Background="Transparent" BorderBrush="Transparent"
+                        Foreground="{StaticResource Accent}" Cursor="Hand" ToolTip="试听输入框当前 ID，无需先应用"/>
+                <TextBox Name="sound" AutomationProperties.Name="音色 ID" ToolTip="填写后用于连续置入音符（包括 OPEN），清空后自动取值。"/>
+              </StackPanel>
+              <StackPanel Grid.Column="2" IsEnabled="{Binding IsEnabled, ElementName=fields}"><TextBlock Text="音量" Style="{StaticResource FieldLabel}"/><TextBox Name="volume" AutomationProperties.Name="音量"/></StackPanel>
+            </Grid>
+            <StackPanel IsEnabled="{Binding IsEnabled, ElementName=fields}">
+              <Grid>
+                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="9"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                <StackPanel><TextBlock Text="发声时限" Style="{StaticResource FieldLabel}"/><TextBox Name="duration" AutomationProperties.Name="发声时限"/></StackPanel>
+                <StackPanel Name="holdFields" Grid.Column="2"><TextBlock Text="长按时长" Style="{StaticResource FieldLabel}"/><TextBox Name="hold" AutomationProperties.Name="长按时长"/></StackPanel>
+              </Grid>
+              <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                <CheckBox Name="automatic" Content="自动音色" Foreground="#D1DDEC" Margin="0,0,12,0"/>
+              </StackPanel>
+              <StackPanel Name="wailFields">
+                <TextBlock Text="Wailing 方向" Style="{StaticResource FieldLabel}"/>
+                <ComboBox Name="wail" AutomationProperties.Name="Wailing 方向"/>
+              </StackPanel>
+              <UniformGrid Columns="3" Margin="0,10,0,0">
+                <Button Name="apply" Content="应用" Padding="6,6" Background="#71E3CF" Foreground="#102723" BorderBrush="#71E3CF"/>
+                <Button Name="duplicate" Content="复制" Padding="6,6" ToolTip="在当前播放头位置复制所选音符"/>
+                <Button Name="delete" Content="删除" Padding="6,6" Margin="0"/>
+              </UniformGrid>
+            </StackPanel>
+            <Border BorderBrush="#344351" BorderThickness="0,1,0,0" Margin="0,15,0,10"/>
+            <CheckBox Name="showAuto" Content="显示自动音色轨" Foreground="#D1DDEC" Margin="0,0,0,8"
+                      ToolTip="自动触发的伴奏音色，没有敲击判定">
+              <CheckBox.ContentTemplate><DataTemplate><TextBlock Text="{Binding}" TextWrapping="Wrap" MaxWidth="160"/></DataTemplate></CheckBox.ContentTemplate>
+            </CheckBox>
+            <StackPanel Name="guitarTools" Margin="0,0,0,8">
+              <Button Name="addOpen" Content="置入 OPEN（全松键）" HorizontalAlignment="Left"/>
+              <TextBlock Style="{StaticResource Hint}" Margin="0,6,0,0" Text="OPEN 时松开所有品格再拨弦。"/>
+            </StackPanel>
+            <TextBlock Style="{StaticResource Hint}" Text="拖动已有音符可移动&#10;SQ3 弦乐在第二次点击时按住纵拖，调整 HOLD&#10;空白处横拖放置同时押&#10;连点三下弦乐音符转换为 OPEN&#10;单击 Wailing 侧轨切换方向&#10;Alt + 点击切换重叠音符"/>
+            <Button Name="skin" Content="更换音符素材" HorizontalAlignment="Left" Margin="0,10,0,0"/>
+            <TextBlock Name="skinStatus" Style="{StaticResource Hint}" Margin="1,5,0,0"/>
+          </StackPanel>
+        </ScrollViewer>
+      </Border>
+    </Grid>
+    <DockPanel Grid.Row="3" Margin="1,9,0,0">
+      <TextBlock DockPanel.Dock="Right" Style="{StaticResource Hint}" Text="SHIFT + SPACE  自动演奏" Margin="14,0,0,0"/>
+      <TextBlock Name="status" Style="{StaticResource Hint}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+    </DockPanel>
+  </Grid>
+</Window>
