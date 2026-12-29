@@ -513,7 +513,7 @@ namespace GfdmChartEditor
                     double labelX = left - (Phrases.Length == 0 ? 53 : 41);
                     double labelY = NativeDrums ? Math.Min(y, bottom - 15) : y;
                     Label(dc, "M" + mark.Measure.ToString("00"), labelX, labelY - 12, 12, Text, false);
-                    Label(dc, TimeText(mark.Tick / Chart.Rate, false), labelX, labelY + 2, 10, Dim, false);
+                    Label(dc, ChartTime.Format(mark.Tick / Chart.Rate, false), labelX, labelY + 2, 10, Dim, false);
                 }
                 int subdivision = 0;
                 // Even when adjacent 1/32 lines land on the same screen pixel, keep the subdivision grid.
@@ -691,13 +691,6 @@ namespace GfdmChartEditor
             pen.Freeze();
             return pen;
         }
-        public static string TimeText(double seconds, bool milliseconds)
-        {
-            var time = TimeSpan.FromSeconds(Math.Max(0, seconds));
-            return ((int)time.TotalMinutes).ToString("00") + ":" + time.Seconds.ToString("00") +
-                (milliseconds ? "." + time.Milliseconds.ToString("000") : "");
-        }
-
         int ColumnAt(Point point, int count)
         {
             double width = BodyWidth(count), offset = point.X - Left(width);

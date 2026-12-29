@@ -86,14 +86,12 @@ namespace GfdmChartEditor
                 .Select(SanitizeWarning).Distinct(StringComparer.Ordinal).ToArray();
         }
 
-        internal static object[] Files(string staging)
+        internal static object[] Files(string staging, IDictionary<string, string> hashes = null)
         {
-            string prefix = Path.GetFullPath(staging).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
-            return Directory.EnumerateFiles(prefix, "*", SearchOption.AllDirectories)
-                .Select(path => new { Path = path, Name = path.Substring(prefix.Length).Replace('\\', '/') })
-                .Where(file => !file.Name.Equals(FileName, StringComparison.OrdinalIgnoreCase))
-                .OrderBy(file => file.Name, StringComparer.Ordinal)
-                .Select(file => (object)new { file = file.Name, bytes = new FileInfo(file.Path).Length, sha256 = CustomProject.ShaFile(file.Path) }).ToArray();
+            return (hashes ?? CustomHookPackageSave.Capture(staging))
+                .Where(file => file.Value != null && !file.Key.Equals(FileName, StringComparison.OrdinalIgnoreCase))
+                .OrderBy(file => file.Key, StringComparer.Ordinal)
+                .Select(file => (object)new { file = file.Key, bytes = new FileInfo(Path.Combine(staging, file.Key)).Length, sha256 = file.Value }).ToArray();
         }
 
         internal static void Write(string staging, object receipt)
@@ -101,7 +99,8 @@ namespace GfdmChartEditor
             File.WriteAllBytes(Path.Combine(staging, FileName), CustomPackage.JsonBytes(receipt));
         }
 
-        internal static void Refresh(string staging, ProjectSettings settings, IEnumerable<string> warnings = null)
+        internal static void Refresh(string staging, ProjectSettings settings, IEnumerable<string> warnings = null,
+            IDictionary<string, string> hashes = null)
         {
             var report = new Dictionary<string, object>(StringComparer.Ordinal);
             var notes = new List<string>();
@@ -148,7 +147,7 @@ namespace GfdmChartEditor
             report["video_status"] = verifiedVideo ? "verified_wvc1" : bundledVideo ? "bundled_game_video" : themeFile != null ? "game_theme" :
                 CustomPackage.StringValue(report, "source_video") != null ? "source_only_not_exported" : "not_exported";
             report["warnings"] = english.ToArray();
-            report["files"] = Files(staging);
+            report["files"] = Files(staging, hashes);
             Write(staging, report);
         }
     }

@@ -167,7 +167,7 @@ Opening a standalone XML outside a project or Hook package brings up the XML wor
 
 ## Command line
 
-Build the CLI from the repository root and substitute your own source filenames. For a multi-song input, choose the zero-based index printed by `project-songs`.
+The CLI runs independently of the desktop executable. It shares the chart, archive and audio code and omits the editor UI, fonts and artwork. Build it from the repository root and substitute your own source filenames. For a multi-song input, choose the zero-based index printed by `project-songs`.
 
 ```powershell
 & ./build.ps1 -Cli -WithoutGameAssets

@@ -8,6 +8,16 @@ using System.Xml.Linq;
 
 namespace GfdmChartEditor
 {
+    static class ChartTime
+    {
+        internal static string Format(double seconds, bool milliseconds)
+        {
+            var time = TimeSpan.FromSeconds(Math.Max(0, seconds));
+            return ((int)time.TotalMinutes).ToString("00") + ":" + time.Seconds.ToString("00") +
+                (milliseconds ? "." + time.Milliseconds.ToString("000") : "");
+        }
+    }
+
     sealed class PhraseSection
     {
         public readonly int Number, Milliseconds, Type;
@@ -19,7 +29,7 @@ namespace GfdmChartEditor
 
         public override string ToString()
         {
-            return "Phrase " + Number.ToString("00") + "     " + Timeline.TimeText(Seconds, true) +
+            return "Phrase " + Number.ToString("00") + "     " + ChartTime.Format(Seconds, true) +
                 "     类型 " + CustomPhraseTypes.Display(Type) + "     [" + Milliseconds + " ms]";
         }
     }

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Windows;
 using System.Windows.Input;
@@ -11,7 +12,7 @@ namespace GfdmChartEditor
     sealed class CustomToneWaveform : FrameworkElement
     {
         enum Drag { None, Select, Start, End, Pan }
-        const int BucketSize = 128;
+        const int BucketSize = 128, GroupSize = 32, OverviewSize = BucketSize * GroupSize;
         const double Inset = 13, Top = 31, HandleRadius = 6;
         static readonly Brush Background = Solid(0x101821), Ruler = Solid(0x192431), Text = Solid(0xBDCCDA),
             Wave = Solid(0x60CBBC), Highlight = Solid(0xB0FFEE), Selection = Solid(0x224848),
@@ -21,6 +22,8 @@ namespace GfdmChartEditor
             SampleLine = Line(0x60CBBC, 1.5), SelectedLine = Line(0xB0FFEE, 1.5);
         readonly Pcm audio;
         readonly short[] lows, highs;
+        readonly int overviewOffset;
+        readonly Dictionary<string, RulerLabel> labels = new Dictionary<string, RulerLabel>();
         int viewStart, viewFrames, playbackFrame = -1;
         int anchorFrame, panStart;
         double anchorX, hoverX = -1;
@@ -59,7 +62,8 @@ namespace GfdmChartEditor
             viewFrames = audio.Frames;
             FrameCount = Math.Min(audio.Frames, audio.Rate);
             int buckets = 1 + (audio.Frames - 1) / BucketSize;
-            lows = new short[buckets * audio.Channels];
+            overviewOffset = buckets * audio.Channels;
+            lows = new short[overviewOffset + (audio.Frames / OverviewSize) * audio.Channels];
             highs = new short[lows.Length];
             for (int block = 0; block < buckets; block++)
             {
@@ -70,6 +74,25 @@ namespace GfdmChartEditor
                     int slot = block * audio.Channels + channel;
                     short low = Int16.MaxValue, high = Int16.MinValue;
                     ReadSamples(start, end, channel, ref low, ref high);
+                    lows[slot] = low;
+                    highs[slot] = high;
+                }
+            }
+            // A second level adds at most 1/32 to the peak cache. Full-song pans
+            // can then skip large spans without rescanning every fine bucket.
+            for (int group = 0; group < audio.Frames / OverviewSize; group++)
+            {
+                int first = group * GroupSize * audio.Channels;
+                int end = first + GroupSize * audio.Channels;
+                for (int channel = 0; channel < audio.Channels; channel++)
+                {
+                    short low = Int16.MaxValue, high = Int16.MinValue;
+                    for (int i = first + channel; i < end; i += audio.Channels)
+                    {
+                        if (lows[i] < low) low = lows[i];
+                        if (highs[i] > high) high = highs[i];
+                    }
+                    int slot = overviewOffset + group * audio.Channels + channel;
                     lows[slot] = low;
                     highs[slot] = high;
                 }
@@ -258,10 +281,11 @@ namespace GfdmChartEditor
         void ReadSamples(int start, int end, int channel, ref short low, ref short high)
         {
             int stride = audio.Channels;
+            var values = audio.Samples;
             int limit = end * stride;
             for (int i = start * stride + channel; i < limit; i += stride)
             {
-                short value = audio.Samples[i];
+                short value = values[i];
                 if (value < low) low = value;
                 if (value > high) high = value;
             }
@@ -275,11 +299,14 @@ namespace GfdmChartEditor
             int aligned = Math.Min(end, start + (BucketSize - start % BucketSize) % BucketSize);
             ReadSamples(start, aligned, channel, ref low, ref high);
             int position = aligned;
-            for (; position <= end - BucketSize; position += BucketSize)
+            while (position <= end - BucketSize)
             {
-                int index = position / BucketSize * audio.Channels + channel;
+                bool overview = position % OverviewSize == 0 && position <= end - OverviewSize;
+                int index = (overview ? overviewOffset + position / OverviewSize * audio.Channels :
+                    position / BucketSize * audio.Channels) + channel;
                 if (lows[index] < low) low = lows[index];
                 if (highs[index] > high) high = highs[index];
+                position += overview ? OverviewSize : BucketSize;
             }
             ReadSamples(position, end, channel, ref low, ref high);
         }
@@ -295,12 +322,14 @@ namespace GfdmChartEditor
             base.OnRender(dc);
             if (ActualWidth <= Inset * 2 || Bottom <= Top) return;
             double dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
-            if (backdrop == null || labelFont != CustomLocalization.UiTypeface || labelDpi != dpi)
+            if (labelFont != CustomLocalization.UiTypeface || labelDpi != dpi)
             {
+                labels.Clear();
+                backdrop = null;
                 labelFont = CustomLocalization.UiTypeface;
                 labelDpi = dpi;
-                BuildBackdrop();
             }
+            if (backdrop == null) BuildBackdrop();
             dc.DrawDrawing(backdrop);
             double left = XForFrame(StartFrame), right = XForFrame(StartFrame + FrameCount);
             double visibleLeft = Math.Max(Inset, left), visibleRight = Math.Min(Inset + WidthInPixels, right);
@@ -370,7 +399,8 @@ namespace GfdmChartEditor
                 dc.DrawRoundedRectangle(Background, Border, new Rect(0.5, 0.5, ActualWidth - 1, ActualHeight - 1), 7, 7);
                 dc.DrawRoundedRectangle(Ruler, null, new Rect(1, 1, ActualWidth - 2, Top - 2), 6, 6);
                 DrawRuler(dc);
-                int pixels = (int)Math.Ceiling(WidthInPixels);
+                double width = WidthInPixels;
+                int pixels = (int)Math.Ceiling(width);
                 double height = (Bottom - Top) / audio.Channels;
                 var bottomEdge = samples == null ? new Point[pixels] : null;
                 for (int channel = 0; channel < audio.Channels; channel++)
@@ -380,7 +410,7 @@ namespace GfdmChartEditor
                     if (audio.Channels == 2)
                     {
                         var text = Label(channel == 0 ? "L" : "R");
-                        dc.DrawText(text, new Point(3, y - text.Height * 0.5));
+                        text.Draw(dc, 3, y - text.Height * 0.5);
                     }
                     double scale = (height * 0.45 - 1) / 32768;
                     if (samples != null)
@@ -394,7 +424,7 @@ namespace GfdmChartEditor
                         int end = viewStart + (int)((long)(i + 1) * viewFrames / pixels);
                         short low, high;
                         Peaks(start, Math.Max(start + 1, end), channel, out low, out high);
-                        double x = Inset + (i + 0.5) * WidthInPixels / pixels;
+                        double x = Inset + (i + 0.5) * width / pixels;
                         var top = new Point(x, y - high * scale - 0.55);
                         if (i == 0) geometry.BeginFigure(top, true, true);
                         else geometry.LineTo(top, true, false);
@@ -416,9 +446,9 @@ namespace GfdmChartEditor
             int precision = span >= 1 ? 3 : Math.Min(6, 3 + (int)Math.Ceiling(-Math.Log10(span)));
             var first = Label(Timestamp(from, precision));
             var last = Label(Timestamp(from + span, precision));
-            dc.DrawText(first, new Point(Inset, 5));
+            first.Draw(dc, Inset, 5);
             double lastLeft = Inset + WidthInPixels - last.Width;
-            if (lastLeft > Inset + first.Width + 8) dc.DrawText(last, new Point(lastLeft, 5));
+            if (lastLeft > Inset + first.Width + 8) last.Draw(dc, lastLeft, 5);
             double minimum = span * (Math.Max(first.Width, last.Width) + 24) / WidthInPixels;
             double step = Math.Pow(10, Math.Floor(Math.Log10(minimum)));
             if (step < minimum) step *= 2;
@@ -437,7 +467,7 @@ namespace GfdmChartEditor
                 var text = Label(Timestamp(tick * minor, precision));
                 double left = x - text.Width / 2;
                 if (left > Inset + first.Width + 8 && left + text.Width + 8 < lastLeft)
-                    dc.DrawText(text, new Point(left, 5));
+                    text.Draw(dc, left, 5);
             }
         }
 
@@ -449,9 +479,35 @@ namespace GfdmChartEditor
                 (rounded - minutes * 60).ToString("00." + new string('0', precision), CultureInfo.InvariantCulture);
         }
 
-        FormattedText Label(string text)
+        sealed class RulerLabel
         {
-            return new FormattedText(text, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, labelFont, 11, Text, labelDpi);
+            internal readonly double Width, Height;
+            readonly DrawingGroup drawing = new DrawingGroup();
+
+            internal RulerLabel(FormattedText text)
+            {
+                Width = text.Width;
+                Height = text.Height;
+                using (var context = drawing.Open()) context.DrawText(text, new Point());
+                drawing.Freeze();
+            }
+
+            internal void Draw(DrawingContext dc, double x, double y)
+            {
+                dc.PushTransform(new TranslateTransform(x, y));
+                dc.DrawDrawing(drawing);
+                dc.Pop();
+            }
+        }
+
+        RulerLabel Label(string text)
+        {
+            RulerLabel label;
+            if (labels.TryGetValue(text, out label)) return label;
+            if (labels.Count >= 64) labels.Clear();
+            label = new RulerLabel(new FormattedText(text, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, labelFont, 11, Text, labelDpi));
+            labels.Add(text, label);
+            return label;
         }
 
         static Brush Solid(int rgb)

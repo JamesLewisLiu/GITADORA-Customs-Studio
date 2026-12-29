@@ -84,10 +84,28 @@ namespace GfdmChartEditor
             }
             finally { Environment.SetEnvironmentVariable("GFDM_STUDIO_SETTINGS", originalOverride); }
             Portable(Path.Combine(root, "portable"));
+            FontCache(Path.Combine(root, "fonts"));
             Languages(Path.Combine(root, "languages"));
             TranslationCatalogues();
             Mdb(Path.Combine(root, "mdb"));
             Console.WriteLine("PASS user settings Japanese defaults, executable-adjacent portable save/backup independent of CWD, existing language preservation, five-language persistence/catalogues, atomic interruption/recovery, malformed input and isolated overrides; EDIT MDB priority and fallback");
+        }
+
+        static void FontCache(string root)
+        {
+            foreach (string region in new[] { "CN", "TW", "KR" })
+            {
+                string path = CustomEmbeddedFonts.Extract(region, root);
+                string digest = Path.GetFileName(Path.GetDirectoryName(path));
+                Check(CustomProject.ShaFile(path) == digest, "An embedded font failed to decompress: " + region);
+                using (File.Open(path, FileMode.Open, FileAccess.Read, FileShare.Read))
+                    Check(CustomEmbeddedFonts.Extract(region, root) == path, "A valid cached font was replaced");
+                using (var corrupt = File.OpenWrite(path)) corrupt.WriteByte(0);
+                Check(CustomProject.ShaFile(path) != digest, "The cache corruption fixture did not change the font");
+                Check(CustomProject.ShaFile(CustomEmbeddedFonts.Extract(region, root)) == digest,
+                    "A damaged font cache was not repaired: " + region);
+            }
+            Console.WriteLine("PASS complete CN/TW/KR font extraction, cache reuse and same-size corruption recovery");
         }
 
         static void Portable(string root)

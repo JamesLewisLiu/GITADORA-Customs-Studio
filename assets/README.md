@@ -19,4 +19,4 @@ To regenerate the basic SQ2 and SQ3 sprites, run the following from the reposito
 
 The extractor writes PNGs to `sq2/` and `sq3/`. The example uses the V8 Shared texture `tex_gf_game2.bin` and modern PXET textures. The additional M32-007 lane graphics come from `afp_game_gf_10.ifs` and `afp_game_dm_10.ifs`. The original up/down Wailing notes came from `afp_skn_nts_gf100.ifs.bak`, and the three direction indicators came from the GF lane archive.
 
-Use **Change note skin** to select local sprites at runtime. The `-WithoutGameAssets` build switch skips the optional artwork, default drums and title list. The [bundled fonts](../vendor/fonts/README.md) and [audio decoders](../vendor/README.md) are included in either build.
+Use **Change note skin** to select local sprites at runtime. The `-WithoutGameAssets` build switch skips the optional artwork, default drums and title list. The editor includes the [bundled fonts](../vendor/fonts/README.md). Both executables include the [audio decoders](../vendor/README.md). The CLI can also embed the optional default drum bank for rendering.

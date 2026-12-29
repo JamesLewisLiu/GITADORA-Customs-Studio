@@ -228,7 +228,8 @@ namespace GfdmChartEditor
 
         internal static string ShaFile(string path)
         {
-            using (var stream = File.OpenRead(path))
+            // Full package fingerprints include multi-megabyte IFS archives.
+            using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 65536, FileOptions.SequentialScan))
             using (var hash = SHA256.Create()) return BitConverter.ToString(hash.ComputeHash(stream)).Replace("-", "").ToLowerInvariant();
         }
 

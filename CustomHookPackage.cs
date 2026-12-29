@@ -191,7 +191,7 @@ namespace GfdmChartEditor
             {
                 byte[] bytes = Asset.Loose(path).Read();
                 var standalone = ValidateSequence(bytes, name, id, strings);
-                if (member != null && !bytes.SequenceEqual(member.Read()))
+                if (member != null && !member.ContentEquals(bytes))
                     warnings.Add(name + " differs from its SEQ IFS member. The standalone chart was loaded.");
                 return standalone;
             }

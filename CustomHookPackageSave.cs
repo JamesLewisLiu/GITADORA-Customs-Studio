@@ -75,7 +75,11 @@ namespace GfdmChartEditor
                     CopyPackage(root, staging, original);
                     RequireUnchanged(original, Capture(staging));
                     var sequences = Update(staging, id, package);
+                    // Share the final staged digests between the receipt and the next
+                    // conflict check. Only the receipt itself changes after this scan.
                     var saved = Capture(staging);
+                    CustomHookReport.Refresh(staging, settings, hashes: saved);
+                    saved[CustomHookReport.FileName] = CustomProject.ShaFile(Path.Combine(staging, CustomHookReport.FileName));
                     if (Matches(original, saved))
                     {
                         RequireUnchanged(original, Capture(root));
@@ -157,13 +161,17 @@ namespace GfdmChartEditor
             if (eventData != null) SetMember(members, replacements, "event" + id + ".ev2", eventData);
             if (replacements.Count > 0)
             {
-                var files = members.ToDictionary(asset => asset.Name, asset => asset.Read(), Names);
+                var files = members.ToDictionary(asset => asset.Name, asset =>
+                {
+                    byte[] replacement;
+                    return replacements.TryGetValue(asset.Name, out replacement) ? replacement : asset.Read();
+                }, Names);
                 foreach (var replacement in replacements) files[replacement.Key] = replacement.Value;
                 Editor.WriteFileAtomically(archivePath, CustomArchives.CreateIfs(files));
                 var rebuilt = Ifs.Members(archivePath);
                 if (rebuilt.Count != files.Count) throw new InvalidDataException("Rebuilt IFS has an unexpected member count.");
                 foreach (var member in rebuilt)
-                    if (!files[member.Name].SequenceEqual(member.Read())) throw new InvalidDataException("Rebuilt IFS member does not match: " + member.Name);
+                    if (!member.ContentEquals(files[member.Name])) throw new InvalidDataException("Rebuilt IFS member does not match: " + member.Name);
             }
 
             var mdb = CustomProjectXml.Get(project, CustomProjectXml.MdbFile);
@@ -174,7 +182,6 @@ namespace GfdmChartEditor
             WriteXml(staging, CustomProjectXml.MdbFile, mdb);
             WriteXml(staging, CustomProjectXml.NotesFile, CustomProjectXml.Get(project, CustomProjectXml.NotesFile, true));
             WriteXml(staging, CustomProjectXml.PhraseFile, CustomProjectXml.Phrase(settings));
-            CustomHookReport.Refresh(staging, settings);
             return saved.ToArray();
         }
 
@@ -213,7 +220,7 @@ namespace GfdmChartEditor
         static void SetMember(List<Asset> members, Dictionary<string, byte[]> replacements, string name, byte[] bytes)
         {
             var original = Member(members, name);
-            if (original == null || !original.Read().SequenceEqual(bytes)) replacements[original == null ? name : original.Name] = bytes;
+            if (original == null || !original.ContentEquals(bytes)) replacements[original == null ? name : original.Name] = bytes;
         }
 
         static void WriteXml(string staging, string name, XElement xml)
@@ -231,7 +238,7 @@ namespace GfdmChartEditor
 
         static void WriteChanged(string path, byte[] bytes)
         {
-            if (!File.Exists(path) || !File.ReadAllBytes(path).SequenceEqual(bytes)) Editor.WriteFileAtomically(path, bytes);
+            if (!File.Exists(path) || !Asset.Loose(path).ContentEquals(bytes)) Editor.WriteFileAtomically(path, bytes);
         }
     }
 }

@@ -259,11 +259,16 @@ namespace GfdmChartEditor
 
             void UpdateRange()
             {
-                changingFields = true;
-                start.Text = Seconds(waveform.StartFrame);
-                length.Text = Seconds(waveform.FrameCount);
-                changingFields = false;
-                Validate();
+                // Only the settings view needs editable seconds. The waveform already
+                // provides a valid frame range, so do not parse it back on every drag.
+                if (editing)
+                {
+                    changingFields = true;
+                    start.Text = Seconds(waveform.StartFrame);
+                    length.Text = Seconds(waveform.FrameCount);
+                    changingFields = false;
+                }
+                Validate(false);
             }
 
             void ShowTime()
@@ -273,22 +278,25 @@ namespace GfdmChartEditor
                 end.Text = Time(waveform.StartFrame + waveform.FrameCount);
             }
 
-            void Validate()
+            void Validate(bool readTimes = true)
             {
                 Stop();
                 save.IsEnabled = preview.IsEnabled = false;
                 problem.Text = "";
                 if (!editing) { preview.IsEnabled = true; return; }
-                int first, count;
-                if (!Frames(start.Text, out first) || !Frames(length.Text, out count) || count < 1 || first > source.Frames - count)
+                if (readTimes)
                 {
-                    problem.Text = "请选择音频范围内一段非空的音色。";
-                    return;
-                }
-                if (first != waveform.StartFrame || count != waveform.FrameCount)
-                {
-                    waveform.SetRange(first, count);
-                    ShowTime();
+                    int first, count;
+                    if (!Frames(start.Text, out first) || !Frames(length.Text, out count) || count < 1 || first > source.Frames - count)
+                    {
+                        problem.Text = "请选择音频范围内一段非空的音色。";
+                        return;
+                    }
+                    if (first != waveform.StartFrame || count != waveform.FrameCount)
+                    {
+                        waveform.SetRange(first, count);
+                        ShowTime();
+                    }
                 }
                 if (!Int32.TryParse(volume.Text, out level) || level < 0 || level > 127)
                 {
@@ -297,8 +305,10 @@ namespace GfdmChartEditor
                 }
                 preview.IsEnabled = true;
                 uint number;
-                if (!SoundBank.TryId(id.Text, out number) || number > CustomToneClip.MaximumId ||
-                    !CustomToneClip.Available(bank, defaults, (int)number))
+                // The bank is fixed while editing this clip. Recheck only changed IDs
+                // here; Add still verifies the final ID before appending a record.
+                if (!SoundBank.TryId(id.Text, out number) || number == 0 || number > CustomToneClip.MaximumId ||
+                    (number != pendingId && !CustomToneClip.Available(bank, defaults, (int)number)))
                 {
                     problem.Text = "音色 ID 必须为 1–65519，且不能与已有音色或系统鼓音重复。";
                     return;
@@ -328,6 +338,7 @@ namespace GfdmChartEditor
                     commit(next);
                     bank = next;
                     savedId = pendingId;
+                    pendingId = 0;
                     if (keepSampling.IsChecked != true) { dialog.DialogResult = true; return; }
                     int nextStart = waveform.StartFrame + waveform.FrameCount;
                     if (nextStart < source.Frames) waveform.SetRange(nextStart, waveform.FrameCount);

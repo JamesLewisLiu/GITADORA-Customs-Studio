@@ -16,16 +16,43 @@ namespace GitadoraAudio
         }
         public static Asset Loose(string path) { return new Asset(path, Path.GetFileName(path), 0, -1); }
         public string Source { get { return Length < 0 ? FilePath : Path.GetFileName(FilePath) + "  ›  " + Name; } }
+        int SeekToData(FileStream stream)
+        {
+            long length = Length < 0 ? stream.Length : Length;
+            if (Offset < 0 || length > 64L * 1024 * 1024 || length > stream.Length - Offset)
+                throw new InvalidDataException("文件或成员长度超出范围：" + Source);
+            stream.Position = Offset;
+            return (int)length;
+        }
+
+        // Verify an on-disk member without allocating a second copy of an entire bank.
+        internal bool ContentEquals(byte[] expected)
+        {
+            using (var stream = File.OpenRead(FilePath))
+            {
+                int length = SeekToData(stream);
+                if (length != expected.Length) return false;
+                var buffer = new byte[Math.Min(length, 65536)];
+                int offset = 0;
+                while (offset < length)
+                {
+                    int read = stream.Read(buffer, 0, Math.Min(buffer.Length, length - offset));
+                    if (read == 0) throw new EndOfStreamException(Source);
+                    for (int i = 0; i < read; i++)
+                        if (buffer[i] != expected[offset + i]) return false;
+                    offset += read;
+                }
+                return true;
+            }
+        }
+
         public byte[] Read()
         {
             using (var stream = File.OpenRead(FilePath))
             using (var reader = new BinaryReader(stream))
             {
-                long length = Length < 0 ? stream.Length : Length;
-                if (Offset < 0 || length > 64L * 1024 * 1024 || length > stream.Length - Offset)
-                    throw new InvalidDataException("文件或成员长度超出范围：" + Source);
-                stream.Position = Offset;
-                byte[] bytes = reader.ReadBytes((int)length);
+                int length = SeekToData(stream);
+                byte[] bytes = reader.ReadBytes(length);
                 if (bytes.Length != length) throw new EndOfStreamException(Source);
                 return bytes;
             }

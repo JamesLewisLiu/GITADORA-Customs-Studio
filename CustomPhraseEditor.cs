@@ -217,7 +217,7 @@ namespace GfdmChartEditor
                 int ms = (int)(duration * (long)i / 4);
                 double x = XForTime(ms);
                 dc.DrawLine(new Pen(TrackBorder, 1), new Point(x, BarTop + BarHeight + 3), new Point(x, BarTop + BarHeight + 7));
-                string label = Timeline.TimeText(ms / 1000.0, i == 4);
+                string label = ChartTime.Format(ms / 1000.0, i == 4);
                 var text = Label(label, TextBrush, 11);
                 dc.DrawText(text, new Point(Math.Max(Inset, Math.Min(Inset + TrackWidth - text.Width, x - text.Width / 2)), BarTop + BarHeight + 10));
             }
@@ -288,7 +288,7 @@ namespace GfdmChartEditor
                 binding = true;
                 if (edited) confirm.IsChecked = false;
                 points.ItemsSource = track.CopyPoints().Select((p, index) => "P" + (index + 1).ToString("00") + "   " +
-                    Timeline.TimeText(p.Milliseconds / 1000.0, true) + "   ·   " + CustomPhraseTypes.Display(p.Type)).ToArray();
+                    ChartTime.Format(p.Milliseconds / 1000.0, true) + "   ·   " + CustomPhraseTypes.Display(p.Type)).ToArray();
                 points.SelectedIndex = track.SelectedIndex;
                 var selected = track.Selected;
                 bool pointChanged = selected != shownPoint;

@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.IO.Compression;
 using System.Reflection;
-using System.Security.Cryptography;
 
 namespace GfdmChartEditor
 {
@@ -18,22 +18,32 @@ namespace GfdmChartEditor
             {
                 string target;
                 if (Targets.TryGetValue(region, out target)) return target;
-                string filename = "SourceHanSans" + region + "-Regular.otf";
-                using (var source = Assembly.GetExecutingAssembly().GetManifestResourceStream("fonts." + filename))
-                {
-                    if (source == null) throw new InvalidDataException("Missing embedded font: " + filename);
-                    target = CacheFont(source, filename) + "#Source Han Sans " + region;
-                }
+                string root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                    "Gitadora-Customs-Studio", "fonts");
+                string path = Extract(region, root);
+                target = new Uri(Path.GetDirectoryName(path) + Path.DirectorySeparatorChar).AbsoluteUri + "#Source Han Sans " + region;
                 Targets.Add(region, target);
                 return target;
             }
         }
 
-        static string CacheFont(Stream source, string filename)
+        internal static string Extract(string region, string root)
         {
-            string hash = Hash(source);
-            string directory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "Gitadora-Customs-Studio", "fonts", hash);
+            string filename = "SourceHanSans" + region + "-Regular.otf";
+            using (var source = Assembly.GetExecutingAssembly().GetManifestResourceStream("fonts." + filename + ".deflate"))
+            {
+                if (source == null) throw new InvalidDataException("Missing embedded font: " + filename);
+                return CacheFont(source, filename, root);
+            }
+        }
+
+        static string CacheFont(Stream source, string filename, string root)
+        {
+            var digest = new byte[32];
+            if (source.Read(digest, 0, digest.Length) != digest.Length)
+                throw new InvalidDataException("Incomplete embedded font: " + filename);
+            string hash = BitConverter.ToString(digest).Replace("-", "").ToLowerInvariant();
+            string directory = Path.Combine(root, hash);
             string path = Path.Combine(directory, filename);
             if (!Matches(path, hash))
             {
@@ -41,9 +51,10 @@ namespace GfdmChartEditor
                 string temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
                 try
                 {
-                    source.Position = 0;
+                    using (var expanded = new DeflateStream(source, CompressionMode.Decompress, true))
                     using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
-                    { source.CopyTo(stream); stream.Flush(true); }
+                    { expanded.CopyTo(stream); stream.Flush(true); }
+                    if (!Matches(temporary, hash)) throw new InvalidDataException("Invalid embedded font: " + filename);
                     try
                     {
                         if (File.Exists(path)) File.Replace(temporary, path, null);
@@ -53,18 +64,13 @@ namespace GfdmChartEditor
                 }
                 finally { if (File.Exists(temporary)) File.Delete(temporary); }
             }
-            return new Uri(directory + Path.DirectorySeparatorChar).AbsoluteUri;
-        }
-
-        static string Hash(Stream stream)
-        {
-            using (var sha = SHA256.Create()) return BitConverter.ToString(sha.ComputeHash(stream)).Replace("-", "").ToLowerInvariant();
+            return path;
         }
 
         static bool Matches(string path, string hash)
         {
             if (!File.Exists(path)) return false;
-            using (var stream = File.OpenRead(path)) return Hash(stream) == hash;
+            return CustomProject.ShaFile(path) == hash;
         }
     }
 }

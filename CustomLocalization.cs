@@ -27,13 +27,49 @@ namespace GfdmChartEditor
         {
             public ElementState() { }
             internal bool Busy, Watching;
+            internal string Language;
             internal readonly Dictionary<DependencyProperty, PropertyState> Values = new Dictionary<DependencyProperty, PropertyState>();
             internal readonly List<Action> Detach = new List<Action>();
         }
         sealed class Template
         {
-            internal Regex Pattern;
-            internal string[] Text;
+            internal readonly string[] Text;
+            readonly string prefix, required;
+            readonly Lazy<Regex> pattern;
+            readonly string[] replacements;
+
+            internal Template(string key, string[] text)
+            {
+                Text = text;
+                replacements = new string[text.Length];
+                var literals = Placeholder.Split(key);
+                prefix = literals[0];
+                // Captures from Regex.Split are interleaved with the literal segments.
+                required = prefix;
+                for (int i = 2; i < literals.Length; i += 2)
+                    if (literals[i].Length > required.Length) required = literals[i];
+                pattern = new Lazy<Regex>(() =>
+                {
+                    var parts = new string[literals.Length];
+                    for (int i = 0; i < parts.Length; i++)
+                        parts[i] = i % 2 == 0 ? Regex.Escape(literals[i]) : "(?<p" + literals[i] + ">.*?)";
+                    return new Regex("\\A" + String.Concat(parts) + "\\z", RegexOptions.Singleline | RegexOptions.CultureInvariant);
+                });
+            }
+
+            internal string Translate(string value, int column)
+            {
+                if (prefix.Length != 0 && !value.StartsWith(prefix, StringComparison.Ordinal)) return null;
+                if (required.Length > prefix.Length && value.IndexOf(required, StringComparison.Ordinal) < 0) return null;
+                var match = pattern.Value.Match(value);
+                if (!match.Success) return null;
+                // Match.Result inserts the original captures literally, even for user titles containing "$".
+                string replacement = replacements[column];
+                if (replacement == null)
+                    replacements[column] = replacement = Placeholder.Replace(Text[column].Replace("$", "$$"),
+                        slot => "$" + "{p" + slot.Groups[1].Value + "}");
+                return match.Result(replacement).Replace("\n", Environment.NewLine);
+            }
         }
         sealed class TranslateConverter : IValueConverter
         {
@@ -50,13 +86,16 @@ namespace GfdmChartEditor
         static readonly ConditionalWeakTable<DependencyObject, ElementState> States = new ConditionalWeakTable<DependencyObject, ElementState>();
         static readonly Dictionary<string, string[]> Words = new Dictionary<string, string[]>(StringComparer.Ordinal);
         static readonly List<Template> Templates = new List<Template>();
+        static readonly Regex Placeholder = new Regex(@"\{(\d+)\}", RegexOptions.CultureInvariant);
         static readonly IValueConverter Converter = new TranslateConverter();
         static readonly DependencyProperty PreserveDataProperty = DependencyProperty.RegisterAttached("PreserveData", typeof(bool), typeof(CustomLocalization), new PropertyMetadata(false));
         static bool installed;
         internal static string Language { get; private set; }
-        internal static FontFamily UiFont { get; private set; }
-        internal static Typeface UiTypeface { get; private set; }
-        internal static string ChineseFontName { get; private set; }
+        static Typeface typeface;
+        internal static Typeface UiTypeface { get { return typeface ?? (typeface = BuildTypeface()); } }
+        internal static FontFamily UiFont { get { return UiTypeface.FontFamily; } }
+        internal static string ChineseFontName
+        { get { return CustomEmbeddedFonts.SourceHan(Language == "ko-KR" ? "KR" : Language == "zh-TW" ? "TW" : "CN"); } }
 
         static CustomLocalization()
         {
@@ -70,42 +109,31 @@ namespace GfdmChartEditor
                 var translations = new[] { entry[0], entry[1], entry[2], korean.TryGetValue(key, out koreanText) ? koreanText : entry[1],
                     traditional.TryGetValue(key, out traditionalText) ? traditionalText : entry[0] };
                 Words.Add(key, translations);
-                if (!Regex.IsMatch(key, @"\{\d+\}")) continue;
-                var matches = Regex.Matches(key, @"\{(\d+)\}").Cast<Match>().ToArray();
-                int offset = 0;
-                string pattern = "\\A";
-                foreach (var match in matches)
-                {
-                    pattern += Regex.Escape(key.Substring(offset, match.Index - offset));
-                    pattern += "(?<p" + match.Groups[1].Value + ">.*?)";
-                    offset = match.Index + match.Length;
-                }
-                pattern += Regex.Escape(key.Substring(offset)) + "\\z";
-                Templates.Add(new Template { Pattern = new Regex(pattern, RegexOptions.Singleline | RegexOptions.CultureInvariant), Text = translations });
+                if (key.IndexOf('{') >= 0 && Placeholder.IsMatch(key)) Templates.Add(new Template(key, translations));
             }
             Templates.Sort((left, right) => right.Text[0].Length.CompareTo(left.Text[0].Length));
             Language = CustomUserSettings.DefaultLanguage;
-            BuildFont();
         }
 
         static string Normalize(string value) { return value.Replace("\r\n", "\n"); }
 
         internal static string T(string source)
         {
-            if (source == null || Language == "zh-CN") return source;
+            if (String.IsNullOrEmpty(source) || Language == "zh-CN") return source;
             int column = Language == "ja-JP" ? 2 : Language == "ko-KR" ? 3 : Language == "zh-TW" ? 4 : 1;
             string normalized = Normalize(source);
             string[] entry;
             if (Words.TryGetValue(normalized, out entry)) return entry[column].Replace("\n", Environment.NewLine);
             // File-dialog filters have multiple independently translatable captions.
             if (source.Contains("|")) return String.Join("|", source.Split('|').Select((part, index) => index % 2 == 0 ? T(part) : part));
-            if (!normalized.Any(character => character >= '\u3400' && character <= '\u9fff')) return source;
+            bool hasHan = false;
+            foreach (char ch in normalized)
+                if (ch >= '\u3400' && ch <= '\u9fff') { hasHan = true; break; }
+            if (!hasHan) return source;
             foreach (var template in Templates)
             {
-                var match = template.Pattern.Match(normalized);
-                if (!match.Success) continue;
-                return Regex.Replace(template.Text[column], @"\{(\d+)\}", placeholder =>
-                    match.Groups["p" + placeholder.Groups[1].Value].Value).Replace("\n", Environment.NewLine);
+                string translated = template.Translate(normalized, column);
+                if (translated != null) return translated;
             }
             if (normalized.Contains("\n")) return String.Join(Environment.NewLine, normalized.Split('\n').Select(T));
             return source;
@@ -113,8 +141,12 @@ namespace GfdmChartEditor
 
         internal static void SetLanguage(string language)
         {
-            Language = CustomUserSettings.Languages.Contains(language) ? language : CustomUserSettings.DefaultLanguage;
-            BuildFont();
+            string selected = CustomUserSettings.Languages.Contains(language) ? language : CustomUserSettings.DefaultLanguage;
+            if (Language != selected)
+            {
+                Language = selected;
+                typeface = null;
+            }
             if (!installed)
             {
                 EventManager.RegisterClassHandler(typeof(FrameworkElement), FrameworkElement.LoadedEvent,
@@ -123,22 +155,21 @@ namespace GfdmChartEditor
             }
         }
 
-        static void BuildFont()
+        static Typeface BuildTypeface()
         {
-            ChineseFontName = CustomEmbeddedFonts.SourceHan(Language == "ko-KR" ? "KR" : Language == "zh-TW" ? "TW" : "CN");
             bool sourceHan = Language != "ja-JP" && Language != "en-US";
+            string han = Language == "ja-JP" ? "Yu Gothic UI" : ChineseFontName;
             var font = new FontFamily();
             // Korean and Chinese use the regional Source Han face throughout the interface.
             // Japanese keeps Yu Gothic UI and Arial; English keeps Arial with CJK fallback.
-            font.FamilyMaps.Add(new FontFamilyMap { Unicode = "0000-024F,1E00-1EFF", Target = sourceHan ? ChineseFontName : "Arial" });
-            font.FamilyMaps.Add(new FontFamilyMap { Unicode = "3040-30FF,31F0-31FF,FF65-FF9F", Target = sourceHan ? ChineseFontName : "Yu Gothic UI" });
+            font.FamilyMaps.Add(new FontFamilyMap { Unicode = "0000-024F,1E00-1EFF", Target = sourceHan ? han : "Arial" });
+            font.FamilyMaps.Add(new FontFamilyMap { Unicode = "3040-30FF,31F0-31FF,FF65-FF9F", Target = sourceHan ? han : "Yu Gothic UI" });
             font.FamilyMaps.Add(new FontFamilyMap { Unicode = "1100-11FF,3130-318F,A960-A97F,AC00-D7AF,D7B0-D7FF",
                 Target = CustomEmbeddedFonts.SourceHan("KR") });
             font.FamilyMaps.Add(new FontFamilyMap { Unicode = "2E80-303F,31C0-31EF,3400-4DBF,4E00-9FFF,F900-FAFF,FF00-FF64,20000-2FA1F",
-                Target = Language == "ja-JP" ? "Yu Gothic UI" : ChineseFontName });
-            font.FamilyMaps.Add(new FontFamilyMap { Target = Language == "ja-JP" ? "Yu Gothic UI" : sourceHan ? ChineseFontName : "Arial" });
-            UiFont = font;
-            UiTypeface = new Typeface(font, FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
+                Target = han });
+            font.FamilyMaps.Add(new FontFamilyMap { Target = Language == "en-US" ? "Arial" : han });
+            return new Typeface(font, FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
         }
 
         internal static void Apply(Window window)
@@ -160,9 +191,15 @@ namespace GfdmChartEditor
 
         static void Attach(FrameworkElement element)
         {
-            var state = States.GetOrCreateValue(element);
             var control = element as Control;
             var text = element as TextBlock;
+            // Decorative template parts inherit their language. Only attach listeners to
+            // controls, text and explicitly labelled visuals (e.g. the audio waveform).
+            if (control == null && text == null && !(element.ToolTip is string) &&
+                String.IsNullOrEmpty(AutomationProperties.GetName(element))) return;
+            var state = States.GetOrCreateValue(element);
+            if (state.Watching && state.Language == Language) return;
+            state.Language = Language;
             if (control != null) control.FontFamily = UiFont;
             if (text != null) text.FontFamily = UiFont;
             element.Language = XmlLanguage.GetLanguage(Language);

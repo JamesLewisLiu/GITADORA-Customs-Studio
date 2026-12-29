@@ -12,6 +12,26 @@ $test = Join-Path $root 'Studio-Test.exe'
 & "$PSScriptRoot/build.ps1" -WithoutGameAssets -Output $gui
 & "$PSScriptRoot/build.ps1" -Cli -WithoutGameAssets -Output $cli
 & "$PSScriptRoot/build.ps1" -Test -WithoutGameAssets -Output $test
+# Check the shipped binaries, including the cold-cache font payloads.
+$cliResources = [Reflection.Assembly]::LoadFile($cli).GetManifestResourceNames()
+if ($cliResources -match '^(fonts|skin)\.|\.xaml$') { throw 'The CLI contains desktop resources.' }
+$desktop = [Reflection.Assembly]::LoadFile($gui)
+foreach ($region in @('CN', 'TW', 'KR')) {
+    $font = "SourceHanSans$region-Regular.otf"
+    $expected = (Get-FileHash -LiteralPath (Join-Path $PSScriptRoot "vendor/fonts/$font")).Hash
+    $inputStream = $desktop.GetManifestResourceStream("fonts.$font.deflate")
+    if (!$inputStream) { throw "Missing font: $font" }
+    try {
+        $digest = [byte[]]::new(32)
+        if ($inputStream.Read($digest, 0, 32) -ne 32 -or [BitConverter]::ToString($digest).Replace('-', '') -ne $expected) {
+            throw "Incorrect cache digest: $font"
+        }
+        $expanded = [IO.Compression.DeflateStream]::new($inputStream, [IO.Compression.CompressionMode]::Decompress)
+        try {
+            if ((Get-FileHash -InputStream $expanded).Hash -ne $expected) { throw "Corrupt embedded font: $font" }
+        } finally { $expanded.Dispose() }
+    } finally { $inputStream.Dispose() }
+}
 & $cli help | Out-Null
 if ($LASTEXITCODE -ne 0) { throw 'Release CLI failed to start.' }
 foreach ($check in @('hook-package', 'edit-project', 'append-project', 'tone-clip')) {
